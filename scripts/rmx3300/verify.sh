@@ -6,6 +6,7 @@ set -euo pipefail
 REPO_ROOT="${REPO_ROOT:-$(pwd)}"
 WORK_DIR="${WORK_DIR:-$REPO_ROOT/work}"
 BUILD_STAGE="${BUILD_STAGE:-baseline}"
+LTO_MODE="${LTO_MODE:-thin}"
 
 KERNEL_PLATFORM_DIR="$WORK_DIR/kernel_platform"
 COMMON_DIR="$KERNEL_PLATFORM_DIR/common"
@@ -37,6 +38,39 @@ grep -q '^CONFIG_OPLUS_FEATURE_FILE_MONITOR=y' "$CFG" || {
   echo "ERROR: CONFIG_OPLUS_FEATURE_FILE_MONITOR=y missing!" >&2
   exit 1
 }
+grep -q '^CONFIG_KASAN_HW_TAGS=y' "$CFG" || {
+  echo "ERROR: CONFIG_KASAN_HW_TAGS=y missing (stock GKI uses HW_TAGS, not KASAN_GENERIC)!" >&2
+  exit 1
+}
+if grep -q '^CONFIG_KASAN_GENERIC=y' "$CFG"; then
+  echo "ERROR: CONFIG_KASAN_GENERIC=y is enabled! This breaks GKI ABI and vendor modules." >&2
+  exit 1
+fi
+grep -q '^CONFIG_SHADOW_CALL_STACK=y' "$CFG" || {
+  echo "ERROR: CONFIG_SHADOW_CALL_STACK=y missing!" >&2
+  exit 1
+}
+grep -q '^CONFIG_ARM64_PTR_AUTH=y' "$CFG" || {
+  echo "ERROR: CONFIG_ARM64_PTR_AUTH=y missing!" >&2
+  exit 1
+}
+grep -q '^CONFIG_ARM64_MTE=y' "$CFG" || {
+  echo "ERROR: CONFIG_ARM64_MTE=y missing!" >&2
+  exit 1
+}
+if [ "$LTO_MODE" != "none" ]; then
+  grep -q '^CONFIG_LTO_CLANG=y' "$CFG" || { echo "ERROR: CONFIG_LTO_CLANG=y missing!" >&2; exit 1; }
+  grep -q '^CONFIG_CFI_CLANG=y' "$CFG" || { echo "ERROR: CONFIG_CFI_CLANG=y missing!" >&2; exit 1; }
+  grep -q '^CONFIG_CFI_CLANG_SHADOW=y' "$CFG" || { echo "ERROR: CONFIG_CFI_CLANG_SHADOW=y missing!" >&2; exit 1; }
+fi
+
+if [ -f "$OUT_DIR/build.log" ]; then
+  if grep -qE 'Restart config\.\.\.|Error in reading or end of file\.|Detected assembler with broken \.inst' "$OUT_DIR/build.log"; then
+    echo "ERROR: build.log shows Kconfig restart/EOF or broken assembler probe!" >&2
+    grep -nE 'Restart config\.\.\.|Error in reading or end of file\.|Detected assembler with broken \.inst' "$OUT_DIR/build.log" | head -n 10 >&2
+    exit 1
+  fi
+fi
 
 case "$BUILD_STAGE" in
   baseline)

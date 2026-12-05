@@ -181,6 +181,7 @@ jobs:
           REPO_ROOT: ${{ github.workspace }}
           WORK_DIR: ${{ github.workspace }}/work
           BUILD_STAGE: ${{ steps.params.outputs.build_stage }}
+          LTO_MODE: ${{ steps.params.outputs.lto_mode }}
         run: bash scripts/rmx3300/verify.sh
 
       - name: Package Artifacts & Generate SHA256SUMS

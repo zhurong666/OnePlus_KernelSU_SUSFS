@@ -39,3 +39,17 @@
    - 直接在 LKM 修补后的 `boot_a` 上刷入内置 `CONFIG_KSU=y` 的 AnyKernel3 包时，原脚本保留了带 `ksuinit` 与 `kernelsu.ko` 的 ramdisk，导致 PID 1 `/init` 尝试在已内置 KSU 的内核中重复加载 `kernelsu.ko`，引发开机冲突重启。
 3. **修复**：
    - 更新 [rmx3300_anykernel.sh](file:///e:/OnePlus_KernelSU_SUSFS/anykernel3/rmx3300_anykernel.sh)：在 `unpack_ramdisk` 后自动检测 `$RAMDISK/init.real` 与 `$RAMDISK/kernelsu.ko`，自动删除 `kernelsu.ko`、`ksu_config` 并将 `init.real` 恢复为原厂 `init`（权限 `0750`）。
+
+## 5. 二次重启实机取证与 `KASAN_GENERIC` / `LTO_NONE` 致命配置根因修复
+
+1. **取证证据链（对比产物 `Image` 与真机 [running_kernel.config](file:///e:/OnePlus_KernelSU_SUSFS/docs/running_kernel.config)）**：
+   - 真机运行内核配置与 `OnePlusOSS` `gki_defconfig` 均启用：`CONFIG_KASAN_HW_TAGS=y`（非 `GENERIC`）、`CONFIG_SHADOW_CALL_STACK=y`、`CONFIG_ARM64_PTR_AUTH=y`、`CONFIG_ARM64_MTE=y`、`CONFIG_LTO_CLANG=y`、`CONFIG_CFI_CLANG=y`、`CONFIG_CFI_CLANG_SHADOW=y`。
+   - 从 `rmx3300-susfs-artifacts (1).zip` 的 `Image`（及 `build.log`）解出的实际生效配置却变成了：`CONFIG_KASAN_GENERIC=y`（`CONFIG_KASAN_VMALLOC=y`）、`CONFIG_LTO_NONE=y`、`# CONFIG_SHADOW_CALL_STACK is not set`，且 `CONFIG_CFI_CLANG` 完全丢失。
+2. **故障根因**：
+   - [configure.sh](file:///e:/OnePlus_KernelSU_SUSFS/scripts/rmx3300/configure.sh) 未导出 `CROSS_COMPILE=aarch64-linux-gnu-` 与 `LD=ld.lld`/`AR=llvm-ar`/`NM=llvm-nm`，导致内核顶层 `Makefile` 未给 `CLANG_FLAGS` 附加 `--target=aarch64-linux-gnu`。
+   - `make gki_defconfig` 与 `olddefconfig` 期间，Kconfig 的 `$(as-instr,...)` / `$(cc-option,...)` 探测在宿主 `x86_64` 目标下全部失败：`ARM64_MTE` / `ARM64_PTR_AUTH` / `SHADOW_CALL_STACK` 失效，进而使 `KASAN_HW_TAGS` 回退为 `KASAN_GENERIC=y`，后者又反过来禁用 `HAS_LTO_CLANG`（`depends on !KASAN || KASAN_HW_TAGS`），最终连带丢弃 `LTO_CLANG` 与 `CFI_CLANG`。
+   - 进入 [build.sh](file:///e:/OnePlus_KernelSU_SUSFS/scripts/rmx3300/build.sh) 后因 `CROSS_COMPILE` 突然生效，触发 `Restart config...` 与 `Error in reading or end of file.`，原封不动用 `KASAN_GENERIC + LTO_NONE` 编译出内核，在真机加载原厂 `vendor_boot` / `vendor_dlkm` 模块（按 `CFI + SCS + 无 KASAN_GENERIC` 编译）及内核初始化时立即崩溃重启（早期无 `pstore` 输出）。
+   - 另修复 `configure.sh` 中误写的 `LTO_CLANG_NONE`（5.10 真实 Kconfig 符号为 `LTO_NONE`）。
+3. **修复**：
+   - 在 [configure.sh](file:///e:/OnePlus_KernelSU_SUSFS/scripts/rmx3300/configure.sh) 导出与 `build.sh` 完全一致的交叉编译环境变量（`CROSS_COMPILE=aarch64-linux-gnu-`、`LD`/`HOSTLD`/`AR`/`NM`/`OBJCOPY`/`OBJDUMP`/`STRIP`/`PAHOLE`），修复 `LTO_NONE` 开关，并在 `olddefconfig` 后立即强校验 `CONFIG_KASAN_HW_TAGS=y`、禁用 `CONFIG_KASAN_GENERIC`、`CONFIG_SHADOW_CALL_STACK=y`、`CONFIG_ARM64_PTR_AUTH=y`、`CONFIG_ARM64_MTE=y`、`CONFIG_LTO_CLANG_*` 与 `CONFIG_CFI_CLANG=y`。
+   - 在 [verify.sh](file:///e:/OnePlus_KernelSU_SUSFS/scripts/rmx3300/verify.sh) 与 [rmx3300-build.yml](file:///e:/OnePlus_KernelSU_SUSFS/.github/workflows/rmx3300-build.yml) 增加同等 `.config` 门禁及 `build.log` 禁止出现 `Restart config...` / `Error in reading or end of file.` / `Detected assembler with broken .inst` 的校验。

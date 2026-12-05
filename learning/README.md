@@ -11,7 +11,7 @@
 | 第 3 篇 | [03_源码审计与基线选择方法论.md](file:///e:/OnePlus_KernelSU_SUSFS/learning/03_源码审计与基线选择方法论.md) | 如何对比官方开源树、`OnePlusOSS` 与第三方树，并用 `/proc/config.gz` 验证基线 |
 | 第 4 篇 | [04_GitHub_Actions自动化编译体系.md](file:///e:/OnePlus_KernelSU_SUSFS/learning/04_GitHub_Actions自动化编译体系.md) | Repo Manifest 版本固定、Clang 工具链、`gki_defconfig` 裁剪与流水线门禁设计 |
 | 第 5 篇 | [05_KernelSU-Next与SUSFS集成原理.md](file:///e:/OnePlus_KernelSU_SUSFS/learning/05_KernelSU-Next与SUSFS集成原理.md) | LKM 与内置 GKI 模式的区别、`v2.4.0` 补丁机制与冲突审计思路 |
-| 第 6 篇 | [06_踩坑复盘与实机排障手册.md](file:///e:/OnePlus_KernelSU_SUSFS/learning/06_踩坑复盘与实机排障手册.md) | 本项目完整踩坑记录（7 个真实故障）与 `pstore`/解包/Fastboot 救砖方法 |
+| 第 6 篇 | [06_踩坑复盘与实机排障手册.md](file:///e:/OnePlus_KernelSU_SUSFS/learning/06_踩坑复盘与实机排障手册.md) | 本项目完整踩坑记录（8 个真实故障）与 `pstore`/解包/`IKCONFIG` 比对/Fastboot 救砖方法 |
 | 第 7 篇 | [07_完整开发对话实录.md](file:///e:/OnePlus_KernelSU_SUSFS/learning/07_完整开发对话实录.md) | 本会话全过程问答实录（按轮次与时间戳导出，含各阶段工具执行摘要） |
 
 ---

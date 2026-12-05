@@ -33,19 +33,21 @@
 3. **[apply_susfs.sh](file:///e:/OnePlus_KernelSU_SUSFS/scripts/rmx3300/apply_susfs.sh)**（集成 SUSFS v2.4.0）
    - 仅在 `susfs` 阶段运行，严格执行“有任意未解决的 `.rej` 立刻中断”，绝不允许带着补丁错误强行编下去。
 4. **[configure.sh](file:///e:/OnePlus_KernelSU_SUSFS/scripts/rmx3300/configure.sh)**（生成 `.config`）
+   - **关键约束**：必须导出与 `build.sh` 完全一致的交叉编译环境变量（尤其是 `CROSS_COMPILE=aarch64-linux-gnu-`、`LD=ld.lld`、`AR=llvm-ar`、`NM=llvm-nm` 等），确保 Kconfig 里的 `$(as-instr,...)` / `$(cc-option,...)` 探测在 ARM64 目标下执行（否则会退化成宿主 `x86_64` 探测，导致 `ARM64_MTE`、`SHADOW_CALL_STACK`、`KASAN_HW_TAGS`、`LTO_CLANG`、`CFI_CLANG` 全部静默失效）；
    - 先运行 `make O=out gki_defconfig`；
    - 用内核自带 `./scripts/kconfig/merge_config.sh` 合并 [config/rmx3300_baseline.fragment](file:///e:/OnePlus_KernelSU_SUSFS/config/rmx3300_baseline.fragment)（写入 `CONFIG_LOCALVERSION="-android12-9-o"` 并关闭 `LOCALVERSION_AUTO`）；
-   - 按 `LTO_MODE`（`thin` / `full` / `none`）和 `BUILD_STAGE` 开关 `CONFIG_KSU`、`CONFIG_KSU_SUSFS*`，最后执行 `make O=out olddefconfig` 解析全部依赖。
+   - 按 `LTO_MODE`（`thin` / `full` / `none`，对应 `LTO_CLANG_THIN` / `LTO_CLANG_FULL` / `LTO_NONE`）和 `BUILD_STAGE` 开关 `CONFIG_KSU`、`CONFIG_KSU_SUSFS*`，执行 `make O=out olddefconfig` 后立即强校验 `CONFIG_KASAN_HW_TAGS=y`、禁用 `CONFIG_KASAN_GENERIC`、`CONFIG_SHADOW_CALL_STACK=y`、`CONFIG_CFI_CLANG=y` 等关键标志。
 5. **[build.sh](file:///e:/OnePlus_KernelSU_SUSFS/scripts/rmx3300/build.sh)**（跨平台编译）
-   - 必须使用原厂 `build.config.common` 指定的 **`clang-r416183b`**，开启 `ARCH=arm64`、`LLVM=1`、`LLVM_IAS=1`、`PAHOLE` 与 `ld.lld`。
+   - 必须使用原厂 `build.config.common` 指定的 **`clang-r416183b`**，开启 `ARCH=arm64`、`CROSS_COMPILE=aarch64-linux-gnu-`、`LLVM=1`、`LLVM_IAS=1`、`PAHOLE` 与 `ld.lld`。
    - 为什么不能随便换用系统最新的 Clang 18/19？因为 `linux-5.10` 内核源码中的老式汇编语法、CFI 校验与内联规则往往针对 Clang 12 编写，换新 Clang 会产生大量 `-Werror` 编译中断。
    - 同时编译 `Image`（AnyKernel3 与 RMX3300 `boot` 使用的未压缩镜像）与 `Image.gz`，记录完整 `build.log`。
 6. **[verify.sh](file:///e:/OnePlus_KernelSU_SUSFS/scripts/rmx3300/verify.sh)**（P0 自动化门禁）
-   - 在打包前强制检查 4 道关口：
+   - 在打包前强制检查 5 道关口：
      1. 整个源码树不能存在任何 `.rej` 冲突文件；
      2. `out/.config` 必须包含 `CONFIG_LOCALVERSION="-android12-9-o"`、`CONFIG_OPLUS_FEATURE_STORAGE_IO_METRICS=y`、`CONFIG_OPLUS_FEATURE_FILE_MONITOR=y`，且 `CONFIG_KSU` / `CONFIG_KSU_SUSFS` 必须与当前阶段严格对应；
-     3. `Image` 必须是合法 ARM64 可执行内核镜像且体积大于 6 MB，`Image.gz` 也必须存在；
-     4. `strings Image` 必须包含 `Linux version 5.10.226-android12-9-o`。
+     3. `out/.config` 必须启用 `CONFIG_KASAN_HW_TAGS=y`（严禁 `CONFIG_KASAN_GENERIC=y`）、`CONFIG_SHADOW_CALL_STACK=y`、`CONFIG_ARM64_PTR_AUTH=y`、`CONFIG_ARM64_MTE=y` 以及非 `none` 模式下的 `CONFIG_LTO_CLANG=y` / `CONFIG_CFI_CLANG=y` / `CONFIG_CFI_CLANG_SHADOW=y`；
+     4. `out/build.log` 不允许出现 `Restart config...`、`Error in reading or end of file.` 或 `Detected assembler with broken .inst`；
+     5. `Image` 必须是合法 ARM64 可执行内核镜像且体积大于 6 MB，`Image.gz` 也必须存在，且 `strings Image` 必须包含 `Linux version 5.10.226-android12-9-o`。
 7. **[package.sh](file:///e:/OnePlus_KernelSU_SUSFS/scripts/rmx3300/package.sh)**（产物归档与签名校验）
    - 收集 `Image`、`Image.gz`、`kernel.config`、`build.log`；
    - 生成记录完整编译器版本、源码/KSU/SUSFS Commit 与构建耗时的 `build-info.txt`；
