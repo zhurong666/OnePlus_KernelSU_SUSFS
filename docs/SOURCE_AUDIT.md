@@ -126,49 +126,51 @@
 
 ---
 
-## 五、RMX3300 启动分区与镜像结构分析（初步）
+## 五、RMX3300 启动分区与镜像结构分析（已实机核实）
 
-基于 `realme_gt2pro-AndroidV-kernel-source/build.config.msm.waipio` 及 `Realme-GT-2-PRO/device_oneplus_sm8450-common/BoardConfigCommon.mk`：
-- **分区架构**：出厂 Android 12 的 GKI 2.0 A/B 设备（`boot_a/b`、`vendor_boot_a/b`、`dtbo_a/b`、`vbmeta_a/b`、`vendor_dlkm`），**通常不存在 `init_boot` 分区**。
-- **GKI 职责划分**：
-  - `boot`：存放 GKI 内核 `Image`（header v3/v4）；
-  - `vendor_boot`：存放 vendor ramdisk、bootconfig 与合并后的 `DTB`；
-  - `dtbo`：存放设备树覆盖层（含 `ferrari-21631` 硬件描述）；
-  - `vendor_dlkm`：存放厂商外置 `.ko` 驱动模块（因此内核必须保持 `android12-9` KMI 与 Oplus ABI 兼容，且绝不可替换或破坏原厂 `vendor_boot` / `dtbo` / `vendor_dlkm`）。
+结合 `realme_gt2pro-AndroidV-kernel-source/build.config.msm.waipio`、`Realme-GT-2-PRO/device_oneplus_sm8450-common/BoardConfigCommon.mk` 与 **2026-12-05 真机 `adb shell` 实测数据**：
 
-> ⚠️ **注意**：以上分区布局来自源码与 LineageOS 设备树，**尚未经过你的实机分区与原厂 `boot.img` 提取验证**，严禁据此直接刷机。
+### 5.1 真机实测系统与分区信息
+- `uname -a`：`Linux localhost 5.10.226-android12-9-o-g2acc3c4f9ec8 #1 SMP PREEMPT Mon Sep 15 14:14:25 UTC 2025 aarch64 Toybox`
+- `uname -r`：`5.10.226-android12-9-o-g2acc3c4f9ec8`
+- `ro.product.device`：**`RE547F`**（重要：原厂系统上报为 `RE547F`，并非 LineageOS 中的 `ferrari`，AnyKernel3 机型检查必须包含 `RE547F` / `RMX3300`）
+- `ro.product.model` / `ro.build.product`：`RMX3300`
+- `ro.build.fingerprint`：`realme/RMX3300/RE547F:15/AP3A.240617.008/S.22c0249-3e8d9-3e8db:user/release-keys`
+- `ro.build.version.release`：`15`
+- `ro.build.version.incremental`：`S.22c0249-3e8d9-3e8db`
+- `by-name` 启动相关分区实测：
+  - `boot_a` (`/dev/block/sde13`) / `boot_b` (`/dev/block/sde43`)
+  - `vendor_boot_a` (`/dev/block/sde24`) / `vendor_boot_b` (`/dev/block/sde54`)
+  - `dtbo_a` (`/dev/block/sde17`) / `dtbo_b` (`/dev/block/sde47`)
+  - `vbmeta_a/b` (`sde16` / `sde46`)、`vbmeta_system_a/b` (`sda7` / `sda8`)、`vbmeta_vendor_a/b` (`sda9` / `sda10`)
+  - `vm-bootsys_a/b` (`sde21` / `sde51`)
+  - **确认无 `init_boot` 分区**。
+
+### 5.2 GKI 职责划分
+- `boot`：存放 GKI 内核 `Image`（header v3/v4）；
+- `vendor_boot`：存放 vendor ramdisk、bootconfig 与合并后的 `DTB`；
+- `dtbo`：存放设备树覆盖层（含 `ferrari-21631` 硬件描述）；
+- `vendor_dlkm`：存放于 `super` 动态分区中（包含厂商外置 `.ko` 驱动模块），因此内核必须保持 `android12-9-o` KMI 与 Oplus ABI 兼容，且绝不可替换或破坏原厂 `vendor_boot` / `dtbo` / `vendor_dlkm`。
+
+> ⚠️ **待补充真机项**：`/proc/config.gz`（先前在 `/` 只读目录重定向失败，需写入 `/sdcard/` 或 `/data/local/tmp/`）与原厂 `stock_boot.img` 的 `magiskboot unpack` / `unpack_bootimg` header 参数。
 
 ---
 
 ## 六、缺口清单与需要确认的事项（进入第二阶段前暂停点）
 
-依据《一、项目目标.md》规则 1、规则 2、规则 6 及第十三章要求，在进入**第二阶段（建立原厂编译基线）**之前，存在以下源码缺口与缺失的真机信息：
+依据《一、项目目标.md》规则 1、规则 2、规则 6 及第十三章要求，在进入**第二阶段（建立原厂编译基线）**之前，仍需确认以下技术决策与补充项：
 
 ### 6.1 关键技术决策（因官方未发布 `5.10.226` 源码）
-由于 `realme-kernel-opensource/realme_gt2pro-AndroidV-kernel-source` 停留在 **`5.10.209`**（`15.0.0.110`），而你的系统 `15.0.0.1410(CN01)` 运行 **`5.10.226-android12-9-o`**，请确认第二阶段基线选择方案：
-- **方案 1（推荐评估）**：以 `OnePlusOSS/android_kernel_common_oneplus_sm8450` (`oneplus/sm8450_v_15.0.0_oneplus_10_pro` commit `e0e7c434...`, **`5.10.226`**, `KMI_GENERATION=9`) 作为与 `15.0.0.1410` 同子版本与同 Oplus GKI KMI 的内核 `Image` 编译基线（配合 `realme_gt2pro-AndroidV-kernel-source` 核对 `mdmreason_set` 等 Oplus 符号差异，且不触碰原厂 `vendor_boot`/`dtbo`/`vendor_dlkm`）。
-- **方案 2**：严格使用官方 `realme_gt2pro-AndroidV-kernel-source`（`5.10.209`, commit `0700845c...`）建立基线（需实机验证 `5.10.209` GKI `Image` 能否与 `15.0.0.1410` 的 `vendor_dlkm` 兼容，因同属 `android12-9` KMI 但子版本回退存在潜在风险）。
+由于 `realme-kernel-opensource/realme_gt2pro-AndroidV-kernel-source` 停留在 **`5.10.209`**（`15.0.0.110`），而你的系统 `15.0.0.1410(CN01)` 运行 **`5.10.226-android12-9-o-g2acc3c4f9ec8`**（其中 `2acc3c4f9ec8` 为 Realme 内部未公开 commit），请确认第二阶段基线选择方案：
+- **方案 A（推荐）**：以 `OnePlusOSS/android_kernel_common_oneplus_sm8450` (`oneplus/sm8450_v_15.0.0_oneplus_10_pro` commit `e0e7c434bc44681d775bec0dfefa8297e76c0d12`, **`5.10.226`**, `KMI_GENERATION=9`) 作为与 `15.0.0.1410` 同子版本与同 Oplus GKI KMI 的内核 `Image` 编译基线（配合 `realme_gt2pro-AndroidV-kernel-source` 核对 `mdmreason_set` 等 Oplus 符号差异，且不引入 P2/P3 魔改，不触碰原厂 `vendor_boot`/`dtbo`/`vendor_dlkm`）。
+- **方案 B**：严格使用官方 `realme_gt2pro-AndroidV-kernel-source`（`5.10.209`, commit `0700845c...`）建立基线（存在子版本低于现系统 `5.10.226` 的风险）。
 
-### 6.2 请从真机提供以下信息（用于锁定配置与启动安全）
-1. **设备运行时属性与内核版本串**（在 ADB / 终端执行）：
+### 6.2 请补充导出真机运行内核配置与启动镜像信息
+1. **导出 `/proc/config.gz` 与当前模块列表**（将输出写到可写目录并拉取到本地）：
    ```bash
-   uname -a
-   uname -r
-   getprop ro.product.device
-   getprop ro.product.model
-   getprop ro.build.product
-   getprop ro.build.fingerprint
-   getprop ro.build.version.release
-   getprop ro.build.version.incremental
+   adb shell "zcat /proc/config.gz > /data/local/tmp/running_kernel.config"
+   adb pull /data/local/tmp/running_kernel.config
+   adb shell "getprop ro.boot.slot_suffix; cat /proc/cmdline"
    ```
-2. **当前运行内核配置**（若设备已 root 可读取）：
-   ```bash
-   zcat /proc/config.gz > running_kernel.config
-   ```
-   （重点核对 `CONFIG_LOCALVERSION`、当前 KernelSU-Next `3.4.2-spoofed` 的配置与特性。）
-3. **当前分区列表与原厂启动镜像信息**：
-   ```bash
-   ls -l /dev/block/by-name/ | grep -E "boot|dtbo|vbmeta|vendor_dlkm"
-   ```
-   以及是否已提取并备份当前可正常开机的 `stock_boot.img`、`stock_vendor_boot.img`、`stock_dtbo.img`、`stock_vbmeta.img`（若可提供 `magiskboot unpack` 或 `unpack_bootimg` 输出的 header 参数与内核压缩格式，即可精准确定 AnyKernel3 打包与恢复脚本）。
-4. **关于 `KernelSU-Next 3.4.2-spoofed`**：请确认你当前手机中使用的 `3.4.2-spoofed` 具体来源（是官方 `KernelSU-Next v3.4.2` tag `4c706b59` 搭配 SUSFS 伪装，还是某个第三方修改版）。
+   （若有 root，可执行 `adb shell "su -c 'lsmod'"` 并备份当前槽位的 `boot` / `vendor_boot` / `dtbo` / `vbmeta`。）
+2. **确认 `KernelSU-Next 3.4.2-spoofed` 来源**：请确认你当前设备中的 `3.4.2-spoofed` 是官方 `KernelSU-Next v3.4.2`（`4c706b59...`）配合 SUSFS 伪装，还是特定分支/修改版。
