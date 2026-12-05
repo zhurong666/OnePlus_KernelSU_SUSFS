@@ -170,6 +170,11 @@ if [ "$KERNEL_FULL_VER" != "5.10.226" ]; then
   exit 1
 fi
 
+if [ ! -f "$COMMON_DIR/drivers/soc/oplus/storage/Kconfig" ]; then
+  echo "ERROR: Symlink target drivers/soc/oplus/storage/Kconfig missing (expected vendor/oplus/kernel/storage)" >&2
+  exit 1
+fi
+
 if [ "$BUILD_STAGE" = "kernelsu" ] || [ "$BUILD_STAGE" = "susfs" ]; then
   KSUN_DIR="$WORK_DIR/kernel_platform/KernelSU-Next"
   rm -rf "$KSUN_DIR"

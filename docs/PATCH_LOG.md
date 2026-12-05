@@ -5,6 +5,7 @@
 | 组件 | 仓库 | 固定 Ref / Commit | 用途 |
 | --- | --- | --- | --- |
 | 内核源码 | `OnePlusOSS/android_kernel_common_oneplus_sm8450` | `e0e7c434bc44681d775bec0dfefa8297e76c0d12` (`5.10.226`, `KMI_GENERATION=9`) | 与 `RMX3300_15.0.0.1410` 同 KMI/同子版本 P0 内核基线 |
+| Oplus 存储模块源码 | `OnePlusOSS/android_kernel_modules_and_devicetree_oneplus_sm8450` | `877203a7cf9b79973d44a9db716490f95d820110` | 为 `drivers/soc/oplus/storage` 符号链接提供 `vendor/oplus/kernel/storage`（不打包其 DTB/DTBO） |
 | 对照官方树 | `realme-kernel-opensource/realme_gt2pro-AndroidV-kernel-source` | `0700845ca7f6e0f27a3fc6dbb1de30a3a4002d7b` (`5.10.209`) | 核对 `gki_defconfig`（0 差异）与 `abi_gki_aarch64_oplus`（仅 1 符号差异 `mdmreason_set`） |
 | Clang 工具链 | `kernelplatform/prebuilts-master/clang/host/linux-x86` | `0fc3d01a780023469b7acc18c56a9cf5099a6d6c` (`clang-r416183b`) | 匹配官方 `build.config.common` 指定工具链 |
 | Build Tools | `kernel/prebuilts/build-tools` | `10ab783184f77d3ea15bf666426a7138b0f62bfc` | `pahole` 等内核构建工具 |
