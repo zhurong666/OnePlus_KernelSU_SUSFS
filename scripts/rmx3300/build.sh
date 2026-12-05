@@ -25,13 +25,13 @@ export OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump STRIP=llvm-strip
 
 mkdir -p "$META_DIR"
 
-# Record toolchain & host environment for build-info.txt
+# Record toolchain & host environment for build-info.txt (shell-escaped via %q)
 {
-  echo "CLANG_VERSION=$("$CLANG_BIN/clang" --version | head -n1)"
-  echo "LLD_VERSION=$("$CLANG_BIN/ld.lld" --version | head -n1)"
-  echo "MAKE_VERSION=$(make --version | head -n1)"
-  echo "PYTHON_VERSION=$(python3 --version)"
-  echo "HOST_OS=$(grep PRETTY_NAME /etc/os-release | cut -d'"' -f2 || uname -a)"
+  printf 'CLANG_VERSION=%q\n' "$("$CLANG_BIN/clang" --version | head -n1)"
+  printf 'LLD_VERSION=%q\n' "$("$CLANG_BIN/ld.lld" --version | head -n1)"
+  printf 'MAKE_VERSION=%q\n' "$(make --version | head -n1)"
+  printf 'PYTHON_VERSION=%q\n' "$(python3 --version)"
+  printf 'HOST_OS=%q\n' "$(grep PRETTY_NAME /etc/os-release | cut -d'"' -f2 || uname -a)"
 } > "$META_DIR/toolchain.env"
 
 pushd "$COMMON_DIR" >/dev/null
