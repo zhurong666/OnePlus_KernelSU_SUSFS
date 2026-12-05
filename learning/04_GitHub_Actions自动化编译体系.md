@@ -65,4 +65,17 @@
 
 ---
 
+## 四、独立拉取配套管理器 APK 的工作流
+
+为了避免每次只需获取与内核同源的 KernelSU-Next 管理器 APK（如 `UAPI 6` 对应的 `manager.apk` / `manager-spoofed.apk`）时都要等十分钟重编一次内核，仓库额外拆分了一个轻量工作流与复合动作：
+
+- **复合动作**：[action.yml](file:///e:/OnePlus_KernelSU_SUSFS/.github/actions/fetch-ksun-manager/action.yml)（`.github/actions/fetch-ksun-manager/action.yml`）
+  - 接收 `ksu_ref`（支持 40 位 Commit SHA、分支或 Tag，默认 `47e287fefcb913606e383d0209a2344f3bb7b333`），通过 `gh api` 自动解析出完整 Commit SHA；
+  - 调用上游共用的 `nullptr-t-oss/composite_actions/fetch_ksu_manager@main`，从 `KernelSU-Next/KernelSU-Next` 的 `Build Manager CI` 精准拉取对应构建的 APK；
+  - 校验 `.apk` 文件非空并生成 `SHA256SUMS`。
+- **独立工作流**：[rmx3300-fetch-manager.yml](file:///e:/OnePlus_KernelSU_SUSFS/.github/workflows/rmx3300-fetch-manager.yml)（Actions 名称：**`RMX3300 Fetch KSUN Manager`**）
+  - 手动点击 `Run workflow` 后约十几秒即可完成，产物上传为 `rmx3300-ksun-manager-artifacts`（不改动 [rmx3300-build.yml](file:///e:/OnePlus_KernelSU_SUSFS/.github/workflows/rmx3300-build.yml)，也不会在 `push` 时误触发内核编译）。
+
+---
+
 **下一篇**：[05_KernelSU-Next与SUSFS集成原理.md](file:///e:/OnePlus_KernelSU_SUSFS/learning/05_KernelSU-Next与SUSFS集成原理.md) —— 搞懂 Root 与隐藏补丁在内核里到底改了什么、版本之间为什么会冲突。

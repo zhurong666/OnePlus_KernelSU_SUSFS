@@ -62,3 +62,5 @@
    - 开机后原安装的 `KernelSU-Next v3.4.2` 管理器提示：`当前 KernelSU 管理器版本 5 过低，KernelSU 无法正常工作。请将 KernelSU 管理器版本升级至 6 或以上`。
    - 核对上游 `KernelSU-Next/KernelSU-Next` `uapi/supercall.h`：`v3.4.2`（`4c706b59...`）的 `KERNEL_SU_UAPI_VERSION = 5`，而本构建锁定的 `47e287fe...`（`33496`）为 `KERNEL_SU_UAPI_VERSION = 6`。
    - **结论**：内核侧 KernelSU-Next 已正常启动；用户态只需安装 `47e287fe` 对应 `Build Manager CI`（run `42608846435` 中的 `manager-spoofed` / `manager`）生成的 UAPI 6 管理器 APK，无需重编内核。
+3. **新增独立拉取管理器工作流**：
+   - 新增复合动作 [action.yml](file:///e:/OnePlus_KernelSU_SUSFS/.github/actions/fetch-ksun-manager/action.yml) 与独立工作流 [rmx3300-fetch-manager.yml](file:///e:/OnePlus_KernelSU_SUSFS/.github/workflows/rmx3300-fetch-manager.yml)（`RMX3300 Fetch KSUN Manager`），可通过 `workflow_dispatch` 按 `ksu_ref` 自动解析 Commit SHA 并借助 `fetch_ksu_manager` 拉取对应 `ksun.apk` / `ksun_spoofed.apk` 与 `SHA256SUMS`，无需重编内核或改动 [rmx3300-build.yml](file:///e:/OnePlus_KernelSU_SUSFS/.github/workflows/rmx3300-build.yml)。
