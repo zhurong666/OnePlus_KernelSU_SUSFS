@@ -1,0 +1,70 @@
+name: RMX3300 Fetch KSUN Manager
+
+permissions:
+  contents: write
+  actions: read
+
+on:
+  workflow_dispatch:
+    inputs:
+      ksu_ref:
+        description: 'KernelSU-Next commit SHA, branch, or tag (default matches SUSFS v2.4.0 kernel 33496)'
+        required: true
+        type: string
+        default: '47e287fefcb913606e383d0209a2344f3bb7b333'
+      make_release:
+        description: 'Also publish APKs as a draft GitHub Release'
+        required: true
+        type: boolean
+        default: false
+
+jobs:
+  fetch-ksun-manager:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - name: Fetch Matching KernelSU-Next Manager APKs
+        id: fetch
+        uses: ./.github/actions/fetch-ksun-manager
+        with:
+          ksu_ref: ${{ inputs.ksu_ref }}
+          dist_dir: dist
+          github_token: ${{ github.token }}
+
+      - name: Write Job Summary
+        shell: bash
+        run: |
+          {
+            echo "## RMX3300 KernelSU-Next Manager APKs"
+            echo ""
+            echo "- **Requested Ref**: \`${{ inputs.ksu_ref }}\`"
+            echo "- **Resolved Commit**: \`${{ steps.fetch.outputs.commit_sha }}\`"
+            echo ""
+            echo "### SHA256SUMS"
+            echo '```text'
+            cat dist/SHA256SUMS
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Manager APK Artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: rmx3300-ksun-manager-artifacts
+          path: dist/
+          retention-days: 90
+
+      - name: Create Draft Release (Optional)
+        if: ${{ inputs.make_release }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ksun-manager-${{ github.run_number }}
+          name: RMX3300 KernelSU-Next Manager (${{ steps.fetch.outputs.commit_sha }})
+          draft: true
+          prerelease: true
+          files: |
+            dist/*.apk
+            dist/SHA256SUMS

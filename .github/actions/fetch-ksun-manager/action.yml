@@ -1,0 +1,71 @@
+name: 'Fetch RMX3300 KernelSU-Next Manager APK'
+description: 'Resolve KernelSU-Next ref to commit SHA and fetch matching manager/manager-spoofed APKs from upstream Build Manager CI.'
+
+inputs:
+  ksu_ref:
+    description: 'KernelSU-Next commit SHA, branch, or tag (default: 47e287fefcb913606e383d0209a2344f3bb7b333 / 33496)'
+    required: false
+    default: '47e287fefcb913606e383d0209a2344f3bb7b333'
+  dist_dir:
+    description: 'Output directory to stage fetched APK files'
+    required: false
+    default: 'dist'
+  github_token:
+    description: 'GitHub token with Actions read access (e.g. github.token)'
+    required: true
+
+outputs:
+  commit_sha:
+    description: 'Resolved full 40-character KernelSU-Next commit SHA'
+    value: ${{ steps.resolve.outputs.commit_sha }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Resolve KernelSU-Next Ref to Commit SHA
+      id: resolve
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github_token }}
+        INPUT_REF: ${{ inputs.ksu_ref }}
+      run: |
+        set -euo pipefail
+        REF="${INPUT_REF:-47e287fefcb913606e383d0209a2344f3bb7b333}"
+        if [[ "$REF" =~ ^[0-9a-fA-F]{40}$ ]]; then
+          COMMIT_SHA="$REF"
+        else
+          COMMIT_SHA=$(gh api "repos/KernelSU-Next/KernelSU-Next/commits/${REF}" --jq '.sha')
+        fi
+        if [[ ! "$COMMIT_SHA" =~ ^[0-9a-fA-F]{40}$ ]]; then
+          echo "ERROR: Failed to resolve ksu_ref='$REF' to a 40-char commit SHA (got '$COMMIT_SHA')." >&2
+          exit 1
+        fi
+        echo "commit_sha=$COMMIT_SHA" >> "$GITHUB_OUTPUT"
+        echo "Resolved KernelSU-Next ref '$REF' -> $COMMIT_SHA"
+
+    - name: Fetch KSUN Manager APKs via fetch_ksu_manager
+      uses: nullptr-t-oss/composite_actions/fetch_ksu_manager@main
+      with:
+        ksu-type: ksun
+        dist-dir: ${{ inputs.dist_dir }}
+        commit-hash: ${{ steps.resolve.outputs.commit_sha }}
+        github-token: ${{ inputs.github_token }}
+
+    - name: Verify Fetched APKs & Generate SHA256SUMS
+      shell: bash
+      env:
+        DIST_DIR: ${{ inputs.dist_dir }}
+      run: |
+        set -euo pipefail
+        mkdir -p "$DIST_DIR"
+        mapfile -t APKS < <(find "$DIST_DIR" -maxdepth 1 -type f -name '*.apk' | sort)
+        if [ "${#APKS[@]}" -eq 0 ]; then
+          echo "ERROR: No .apk files were downloaded into '$DIST_DIR'. Upstream CI run may have expired (>90 days) or not exist for this commit." >&2
+          exit 1
+        fi
+        (
+          cd "$DIST_DIR"
+          sha256sum *.apk > SHA256SUMS
+          ls -lh *.apk SHA256SUMS
+          cat SHA256SUMS
+        )

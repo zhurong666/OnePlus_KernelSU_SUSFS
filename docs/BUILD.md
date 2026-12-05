@@ -43,3 +43,4 @@
 - 本工作流默认集成的 `KernelSU-Next` 提交 `47e287fefcb913606e383d0209a2344f3bb7b333`（`33496`）在 `uapi/supercall.h` 中使用 **`KERNEL_SU_UAPI_VERSION = 6`**。
 - 正式 Release `v3.4.2`（`33355`）使用 `KERNEL_SU_UAPI_VERSION = 5`，搭配本内核时会提示“管理器版本 5 过低，请升级至 6 或以上”。
 - 刷入本内核后，请从对应提交的 `Build Manager CI`（https://github.com/KernelSU-Next/KernelSU-Next/actions/runs/42608846435 的 `manager-spoofed` 或 `manager`，需 GitHub 登录下载；或 `dev` 分支最新 UAPI 6 CI 产物）获取配套 APK 安装。
+- 本仓库亦已提供独立拉取工作流 [rmx3300-fetch-manager.yml](file:///e:/OnePlus_KernelSU_SUSFS/.github/workflows/rmx3300-fetch-manager.yml) 与复合动作 [action.yml](file:///e:/OnePlus_KernelSU_SUSFS/.github/actions/fetch-ksun-manager/action.yml)（Actions 名称：**`RMX3300 Fetch KSUN Manager`**），可在不重新编译内核的情况下直接打包下载配套 `ksun.apk` / `ksun_spoofed.apk`。
