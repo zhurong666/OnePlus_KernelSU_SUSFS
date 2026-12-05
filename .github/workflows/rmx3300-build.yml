@@ -1,0 +1,270 @@
+name: RMX3300 Kernel Build & Release
+
+permissions:
+  contents: write
+  actions: read
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_stage:
+        description: 'Build stage (baseline -> kernelsu -> susfs)'
+        required: true
+        type: choice
+        options:
+          - baseline
+          - kernelsu
+          - susfs
+        default: baseline
+      lto_mode:
+        description: 'Clang LTO mode (stock GKI uses full; thin is faster for CI)'
+        required: true
+        type: choice
+        options:
+          - thin
+          - full
+          - none
+        default: thin
+      ksu_ref:
+        description: 'Pinned KernelSU-Next tag or commit SHA (v3.4.2 = 4c706b5938665866ebe16944a481a7b91e3396af)'
+        required: false
+        type: string
+        default: '4c706b5938665866ebe16944a481a7b91e3396af'
+      susfs_ref:
+        description: 'Pinned susfs4ksu branch or commit SHA'
+        required: false
+        type: string
+        default: 'gki-android12-5.10'
+      build_timestamp:
+        description: 'Optional custom KBUILD_BUILD_TIMESTAMP (leave empty for current UTC)'
+        required: false
+        type: string
+        default: ''
+      make_release:
+        description: 'Create draft GitHub Release from artifacts'
+        required: true
+        type: boolean
+        default: false
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/rmx3300-build.yml'
+      - 'scripts/rmx3300/**'
+      - 'manifests/a15/rmx3300_a15_5.10.226.xml'
+      - 'config/rmx3300_baseline.fragment'
+      - 'anykernel3/rmx3300_anykernel.sh'
+    tags:
+      - 'v*'
+
+env:
+  DEVICE: RMX3300
+  ARCH: arm64
+  SUBARCH: arm64
+  ANDROID_VERSION: 15
+  KERNEL_VERSION: 5.10.226
+  KERNEL_BRANCH: android12-5.10
+
+jobs:
+  build-rmx3300:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - name: Determine Effective Build Parameters
+        id: params
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            BUILD_STAGE="${{ inputs.build_stage }}"
+            LTO_MODE="${{ inputs.lto_mode }}"
+            KSU_REF="${{ inputs.ksu_ref }}"
+            SUSFS_REF="${{ inputs.susfs_ref }}"
+            BUILD_TIMESTAMP="${{ inputs.build_timestamp }}"
+            MAKE_RELEASE="${{ inputs.make_release }}"
+          elif [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            TAG_NAME="${GITHUB_REF_NAME}"
+            case "$TAG_NAME" in
+              *-baseline*) BUILD_STAGE="baseline" ;;
+              *-kernelsu*) BUILD_STAGE="kernelsu" ;;
+              *) BUILD_STAGE="susfs" ;;
+            esac
+            LTO_MODE="thin"
+            KSU_REF="4c706b5938665866ebe16944a481a7b91e3396af"
+            SUSFS_REF="gki-android12-5.10"
+            BUILD_TIMESTAMP=""
+            MAKE_RELEASE="true"
+          else
+            BUILD_STAGE="baseline"
+            LTO_MODE="thin"
+            KSU_REF="4c706b5938665866ebe16944a481a7b91e3396af"
+            SUSFS_REF="gki-android12-5.10"
+            BUILD_TIMESTAMP=""
+            MAKE_RELEASE="false"
+          fi
+
+          {
+            echo "build_stage=$BUILD_STAGE"
+            echo "lto_mode=$LTO_MODE"
+            echo "ksu_ref=$KSU_REF"
+            echo "susfs_ref=$SUSFS_REF"
+            echo "build_timestamp=$BUILD_TIMESTAMP"
+            echo "make_release=$MAKE_RELEASE"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "Effective parameters: stage=$BUILD_STAGE, lto=$LTO_MODE, ksu_ref=$KSU_REF, susfs_ref=$SUSFS_REF, release=$MAKE_RELEASE"
+
+      - name: Install Build Dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get -o Acquire::Retries=3 update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            aria2 bc binutils bison build-essential ca-certificates cpio curl \
+            dwarves elfutils file flex git kmod libdw-dev libelf-dev libssl-dev \
+            liblz4-tool pigz python3 rsync unzip zip zlib1g-dev
+          sudo apt-get clean
+
+      - name: Fetch Pinned Sources & Toolchains
+        shell: bash
+        env:
+          REPO_ROOT: ${{ github.workspace }}
+          WORK_DIR: ${{ github.workspace }}/work
+          MANIFEST_PATH: ${{ github.workspace }}/manifests/a15/rmx3300_a15_5.10.226.xml
+          BUILD_STAGE: ${{ steps.params.outputs.build_stage }}
+          KSU_REF: ${{ steps.params.outputs.ksu_ref }}
+          SUSFS_REF: ${{ steps.params.outputs.susfs_ref }}
+          TARGET_REPO: ${{ github.repository }}
+        run: |
+          chmod +x scripts/rmx3300/*.sh
+          bash scripts/rmx3300/fetch_sources.sh
+
+      - name: Integrate KernelSU-Next (Stage 3/4)
+        shell: bash
+        env:
+          WORK_DIR: ${{ github.workspace }}/work
+          BUILD_STAGE: ${{ steps.params.outputs.build_stage }}
+        run: bash scripts/rmx3300/apply_ksu.sh
+
+      - name: Integrate SUSFS (Stage 4)
+        shell: bash
+        env:
+          REPO_ROOT: ${{ github.workspace }}
+          WORK_DIR: ${{ github.workspace }}/work
+          BUILD_STAGE: ${{ steps.params.outputs.build_stage }}
+        run: bash scripts/rmx3300/apply_susfs.sh
+
+      - name: Configure Kernel (.config)
+        shell: bash
+        env:
+          REPO_ROOT: ${{ github.workspace }}
+          WORK_DIR: ${{ github.workspace }}/work
+          BUILD_STAGE: ${{ steps.params.outputs.build_stage }}
+          LTO_MODE: ${{ steps.params.outputs.lto_mode }}
+        run: bash scripts/rmx3300/configure.sh
+
+      - name: Compile ARM64 Kernel (Image & Image.gz)
+        shell: bash
+        env:
+          REPO_ROOT: ${{ github.workspace }}
+          WORK_DIR: ${{ github.workspace }}/work
+          BUILD_TIMESTAMP: ${{ steps.params.outputs.build_timestamp }}
+        run: bash scripts/rmx3300/build.sh
+
+      - name: Run P0 Quality Verification
+        shell: bash
+        env:
+          REPO_ROOT: ${{ github.workspace }}
+          WORK_DIR: ${{ github.workspace }}/work
+          BUILD_STAGE: ${{ steps.params.outputs.build_stage }}
+        run: bash scripts/rmx3300/verify.sh
+
+      - name: Package Artifacts & Generate SHA256SUMS
+        shell: bash
+        env:
+          REPO_ROOT: ${{ github.workspace }}
+          WORK_DIR: ${{ github.workspace }}/work
+          OUT_ARTIFACTS: ${{ github.workspace }}/dist
+          MANIFEST_PATH: ${{ github.workspace }}/manifests/a15/rmx3300_a15_5.10.226.xml
+          BUILD_STAGE: ${{ steps.params.outputs.build_stage }}
+          LTO_MODE: ${{ steps.params.outputs.lto_mode }}
+        run: bash scripts/rmx3300/package.sh
+
+      - name: Write Job Summary
+        if: always() && hashFiles('dist/build-info.txt') != ''
+        shell: bash
+        run: |
+          {
+            echo "## RMX3300 Build Summary (${{ steps.params.outputs.build_stage }})"
+            echo ""
+            echo '```text'
+            cat dist/build-info.txt
+            echo '```'
+            echo ""
+            echo "### SHA256SUMS"
+            echo '```text'
+            cat dist/SHA256SUMS
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Build Logs on Failure
+        if: failure() && hashFiles('work/kernel_platform/common/out/build.log') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: rmx3300-${{ steps.params.outputs.build_stage }}-failure-log
+          path: work/kernel_platform/common/out/build.log
+          retention-days: 30
+
+      - name: Upload RMX3300 Build Artifacts
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: rmx3300-${{ steps.params.outputs.build_stage }}-artifacts
+          path: dist/
+          retention-days: 90
+
+      - name: Create Draft Release (Tag or Manual)
+        if: success() && steps.params.outputs.make_release == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            TAG_NAME="${GITHUB_REF_NAME}"
+          else
+            TAG_NAME="v0.0.0-${{ steps.params.outputs.build_stage }}-$(date -u +%Y%m%d%H%M)"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag "$TAG_NAME"
+            git push origin "$TAG_NAME"
+          fi
+
+          {
+            echo "# RMX3300 Kernel Build ($TAG_NAME)"
+            echo ""
+            echo "> ⚠️ **测试状态：仅完成 CI 编译校验，尚未在真机完成启动验证前不得视为稳定版。**"
+            echo ""
+            echo "## Build Metadata"
+            echo '```text'
+            cat dist/build-info.txt
+            echo '```'
+            echo ""
+            echo "## SHA256SUMS"
+            echo '```text'
+            cat dist/SHA256SUMS
+            echo '```'
+            echo ""
+            echo "## Recovery"
+            echo "请先保留原厂 \`stock_boot.img\`。若刷入后异常，可通过 Fastboot 恢复：\`fastboot flash boot_<slot> stock_boot.img\`（详见 \`docs/RECOVERY.md\`）。"
+          } > release_notes.md
+
+          gh release create "$TAG_NAME" \
+            --repo "${{ github.repository }}" \
+            --title "RMX3300 (${{ steps.params.outputs.build_stage }}) $TAG_NAME" \
+            --notes-file release_notes.md \
+            --draft \
+            dist/*

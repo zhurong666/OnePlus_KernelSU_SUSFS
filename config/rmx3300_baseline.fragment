@@ -1,0 +1,4 @@
+# RMX3300 (Realme GT 2 Pro) P0 Baseline Fragment
+# Applied on top of arch/arm64/configs/gki_defconfig without removing stock drivers.
+CONFIG_LOCALVERSION="-android12-9-o"
+# CONFIG_LOCALVERSION_AUTO is not set

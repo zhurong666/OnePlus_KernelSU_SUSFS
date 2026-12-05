@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest>
+  <remote fetch="https://git.codelinaro.org/clo/la" name="clo" review="codelinaro.org"/>
+  <remote fetch="https://github.com/OnePlusOSS" name="oneplus"/>
+  <remote fetch="https://github.com/WildKernels" name="wild"/>
+  <default remote="clo" revision="kernel.build.lnx.1.0" sync-j="8"/>
+
+  <!-- Pinned OnePlusOSS SM8450 A15 kernel source (Linux 5.10.226, android12-5.10, KMI_GENERATION=9) -->
+  <project remote="oneplus" name="android_kernel_common_oneplus_sm8450" path="kernel_platform/common" revision="e0e7c434bc44681d775bec0dfefa8297e76c0d12"/>
+
+  <!-- Pinned Qualcomm/ACK prebuilt build-tools & Clang (contains clang-r416183b required by build.config.common) -->
+  <project remote="clo" name="kernel/prebuilts/build-tools" path="kernel_platform/prebuilts/kernel-build-tools" revision="10ab783184f77d3ea15bf666426a7138b0f62bfc" upstream="refs/heads/ks-kernel.lnx.1.0.r1-rel"/>
+  <project remote="clo" name="kernelplatform/prebuilts-master/clang/host/linux-x86" path="kernel_platform/prebuilts-master/clang/host/linux-x86" revision="0fc3d01a780023469b7acc18c56a9cf5099a6d6c" upstream="refs/heads/ks-kernel.lnx.1.0.r1-rel"/>
+
+  <!-- Pinned AnyKernel3 template (ramdisk-preserving boot.img kernel Image flasher) -->
+  <project remote="wild" name="AnyKernel3" path="AnyKernel3" revision="0b46673ae91aee8d60bd6ee257b4d56d3f6a0114"/>
+</manifest>
