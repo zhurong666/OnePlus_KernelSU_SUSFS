@@ -53,3 +53,12 @@
 3. **修复**：
    - 在 [configure.sh](file:///e:/OnePlus_KernelSU_SUSFS/scripts/rmx3300/configure.sh) 导出与 `build.sh` 完全一致的交叉编译环境变量（`CROSS_COMPILE=aarch64-linux-gnu-`、`LD`/`HOSTLD`/`AR`/`NM`/`OBJCOPY`/`OBJDUMP`/`STRIP`/`PAHOLE`），修复 `LTO_NONE` 开关，并在 `olddefconfig` 后立即强校验 `CONFIG_KASAN_HW_TAGS=y`、禁用 `CONFIG_KASAN_GENERIC`、`CONFIG_SHADOW_CALL_STACK=y`、`CONFIG_ARM64_PTR_AUTH=y`、`CONFIG_ARM64_MTE=y`、`CONFIG_LTO_CLANG_*` 与 `CONFIG_CFI_CLANG=y`。
    - 在 [verify.sh](file:///e:/OnePlus_KernelSU_SUSFS/scripts/rmx3300/verify.sh) 与 [rmx3300-build.yml](file:///e:/OnePlus_KernelSU_SUSFS/.github/workflows/rmx3300-build.yml) 增加同等 `.config` 门禁及 `build.log` 禁止出现 `Restart config...` / `Error in reading or end of file.` / `Detected assembler with broken .inst` 的校验。
+
+## 6. 实机成功开机与管理器 UAPI 版本升级核对
+
+1. **实机刷入验证（Commit `196901b` 重建产物）**：
+   - 刷入修复 `CROSS_COMPILE` 与 `KASAN_HW_TAGS` / `CFI_CLANG` / `LTO_CLANG` 后的 `susfs` 构建产物，设备已**成功开机进入系统**。
+2. **管理器版本握手提示分析**：
+   - 开机后原安装的 `KernelSU-Next v3.4.2` 管理器提示：`当前 KernelSU 管理器版本 5 过低，KernelSU 无法正常工作。请将 KernelSU 管理器版本升级至 6 或以上`。
+   - 核对上游 `KernelSU-Next/KernelSU-Next` `uapi/supercall.h`：`v3.4.2`（`4c706b59...`）的 `KERNEL_SU_UAPI_VERSION = 5`，而本构建锁定的 `47e287fe...`（`33496`）为 `KERNEL_SU_UAPI_VERSION = 6`。
+   - **结论**：内核侧 KernelSU-Next 已正常启动；用户态只需安装 `47e287fe` 对应 `Build Manager CI`（run `42608846435` 中的 `manager-spoofed` / `manager`）生成的 UAPI 6 管理器 APK，无需重编内核。

@@ -7,7 +7,7 @@
 | 阶段 | `build_stage` | 内容 | 目的 |
 | --- | --- | --- | --- |
 | 阶段 B（基线） | `baseline` | `OnePlusOSS/android_kernel_common_oneplus_sm8450` (`e0e7c434...`, `5.10.226`) + 原厂 `gki_defconfig` + `-android12-9-o` | 验证纯 GKI 编译基线，不含 Root/SUSFS 与无关魔改 |
-| 阶段 C（KSUN） | `kernelsu` | 基线 + `KernelSU-Next v3.4.2` (`4c706b59...`) + `CONFIG_KSU=y` | 独立验证 KernelSU-Next 编译、Manager 识别与设备驱动稳定性 |
+| 阶段 C（KSUN） | `kernelsu` | 基线 + `KernelSU-Next`（默认 `47e287fe...` / `33496`，可选 `v3.4.2`）+ `CONFIG_KSU=y` | 独立验证 KernelSU-Next 编译、Manager 识别与设备驱动稳定性 |
 | 阶段 D（SUSFS） | `susfs` | KSUN + `simonpunk/susfs4ksu` (`gki-android12-5.10`, `v2.4.0`) + 冲突适配 | 完整 Root + SUSFS 构建，严格要求零 `.rej` 冲突 |
 
 ## 二、固定依赖清单
@@ -37,3 +37,9 @@
 - `build-info.txt`：源码 Commit、编译器版本、时间与构建耗时
 - `RMX3300-A15-5.10.226-*.zip`：AnyKernel3 刷机包（已配置 `do.devicecheck=1` 校验 `RE547F`/`RMX3300`，且 `patch_vbmeta_flag=0`）
 - `SHA256SUMS`：上述全部产物的 SHA256 校验值
+
+## 五、配套 KernelSU-Next 管理器 APK 版本要求
+
+- 本工作流默认集成的 `KernelSU-Next` 提交 `47e287fefcb913606e383d0209a2344f3bb7b333`（`33496`）在 `uapi/supercall.h` 中使用 **`KERNEL_SU_UAPI_VERSION = 6`**。
+- 正式 Release `v3.4.2`（`33355`）使用 `KERNEL_SU_UAPI_VERSION = 5`，搭配本内核时会提示“管理器版本 5 过低，请升级至 6 或以上”。
+- 刷入本内核后，请从对应提交的 `Build Manager CI`（https://github.com/KernelSU-Next/KernelSU-Next/actions/runs/42608846435 的 `manager-spoofed` 或 `manager`，需 GitHub 登录下载；或 `dev` 分支最新 UAPI 6 CI 产物）获取配套 APK 安装。

@@ -48,4 +48,14 @@ SUSFS（`simonpunk/susfs4ksu`）的核心作用是在内核层面提供路径隐
 
 ---
 
-**下一篇**：[06_踩坑复盘与实机排障手册.md](file:///e:/OnePlus_KernelSU_SUSFS/learning/06_踩坑复盘与实机排障手册.md) —— 完整复盘本项目踩过的 7 个坑以及实战排查方法。
+## 四、为什么内核升级到 `47e287fe`（`33496`）后，管理器 APK 也必须配套？
+
+KernelSU-Next 的内核驱动与用户态管理器 APK 之间通过 `uapi/supercall.h` 中的 **`KERNEL_SU_UAPI_VERSION`** 做握手校验：
+- 正式 Release `v3.4.2`（`4c706b59...` / `33355`）使用 **`KERNEL_SU_UAPI_VERSION = 5`**；
+- 本项目为了匹配 `SUSFS v2.4.0` 而锁定的 `47e287fe...`（`33496`，`2026-11-09`）已将 **`KERNEL_SU_UAPI_VERSION` 升至 `6`**。
+
+如果手机端仍保留 `v3.4.2` 的旧版管理器 APK，内核成功启动并正常回应 supercall 后，App 会提示 **`当前 KernelSU 管理器版本 5 过低，请将管理器版本升级至 6 或以上`**。此时无需重编内核，只需安装对应提交（如 `Build Manager CI` run `42608846435` 中的 `manager` 或 `manager-spoofed`）构建出的 UAPI `6` 管理器 APK 即可。
+
+---
+
+**下一篇**：[06_踩坑复盘与实机排障手册.md](file:///e:/OnePlus_KernelSU_SUSFS/learning/06_踩坑复盘与实机排障手册.md) —— 完整复盘本项目踩过的 9 个坑以及实战排查方法。
