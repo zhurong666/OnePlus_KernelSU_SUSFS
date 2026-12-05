@@ -10,8 +10,9 @@
 | Clang 工具链 | `kernelplatform/prebuilts-master/clang/host/linux-x86` | `0fc3d01a780023469b7acc18c56a9cf5099a6d6c` (`clang-r416183b`) | 匹配官方 `build.config.common` 指定工具链 |
 | Build Tools | `kernel/prebuilts/build-tools` | `10ab783184f77d3ea15bf666426a7138b0f62bfc` | `pahole` 等内核构建工具 |
 | AnyKernel3 | `WildKernels/AnyKernel3` | `0b46673ae91aee8d60bd6ee257b4d56d3f6a0114` | 解包 `boot` 并保留原厂 ramdisk，仅替换 `Image` |
-| KernelSU-Next | `KernelSU-Next/KernelSU-Next` | `4c706b5938665866ebe16944a481a7b91e3396af` (`v3.4.2`) | 阶段 3/4 Root 方案 |
-| SUSFS | `simonpunk/susfs4ksu` | `gki-android12-5.10` (`v2.4.0`, 构建时记录精确 Commit SHA) | 阶段 4 Root 隐藏补丁 |
+| KernelSU-Next | `KernelSU-Next/KernelSU-Next` | `47e287fefcb913606e383d0209a2344f3bb7b333` (`33496`, `v3.4.2` 阶段 3 单独可用 `4c706b59...`) | 阶段 4 与 SUSFS v2.4.0 精确匹配提交（`2026-11-09`） |
+| SUSFS | `simonpunk/susfs4ksu` | `5436438b5cc77f146e04f71070da153dabe17a9d` (`gki-android12-5.10`, `v2.4.0`) | 阶段 4 Root 隐藏补丁（与 `47e287fe` 同日同步提交） |
+| 适配补丁集 | `WildKernels/kernel_patches` | `b6690c6c66a05f873faf460daaaac1c84de9d720` | 提供 `next/susfs_fix_patches/v2.4.0/`（含 `fix_setuid_hook.c.patch` 等） |
 
 ## 2. 本仓库新增的 RMX3300 专用文件
 
@@ -21,8 +22,10 @@
 - `scripts/rmx3300/*.sh`：分阶段源码拉取、KSUN 集成、SUSFS 集成（零 `.rej` 门禁）、配置、编译、验证与打包脚本
 - [.github/workflows/rmx3300-build.yml](file:///e:/OnePlus_KernelSU_SUSFS/.github/workflows/rmx3300-build.yml)：RMX3300 专用自动编译工作流
 
-## 3. 待后续 CI 实测填充项
+## 3. 阶段四补丁冲突分析与解决记录
 
-- 阶段 2（`baseline`）首次 CI 编译日志与 `Image` SHA256
-- 阶段 3（`kernelsu`）`v3.4.2` 编译结果与真机验证
-- 阶段 4（`susfs`）`10_enable_susfs_for_ksu.patch` 对 `v3.4.2` 的实际冲突检查与最小修复记录（若 `v3.4.2` 与最新 `gki-android12-5.10` 存在函数差异，将把最小补丁保留在 `patches/kernelsu/` 并记录在此文档）
+1. **阶段四首轮失败原因分析**：
+   - `KernelSU-Next v3.4.2`（`4c706b59...`，2026-10-13）早于 `SUSFS v2.4.0`（2026-11-08 升版），缺少后续上游引入的 `kernel/preinit/preinit.c`、`preinit.h` 等结构，且 `setuid_hook.c`、`sucompat.c`、`ksud_integration.c`、`dispatch.c`、`supercall.c` 上下文不同，导致 `10_enable_susfs_for_ksu.patch` 及 `WildKernels/kernel_patches` `v2.4.0` fix 补丁产生 `.rej` 冲突。
+2. **最小修复与版本锁定方案**：
+   - 经代码级核对，将 `KernelSU-Next`、`simonpunk/susfs4ksu`（`gki-android12-5.10`）与 `WildKernels/kernel_patches`（`v2.4.0`）三者共同锁定在同日配套提交：`47e287fefcb913606e383d0209a2344f3bb7b333` + `5436438b5cc77f146e04f71070da153dabe17a9d` + `b6690c6c66a05f873faf460daaaac1c84de9d720`（处于 `2026-11-22` 大改 SUSFS LKM 之前，32 个补丁目标文件全部存在且上下文一致）。
+   - 同时在 `configure.sh` 显式启用 `v2.4.0` 新增的 `CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER=y`。

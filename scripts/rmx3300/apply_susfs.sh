@@ -61,7 +61,7 @@ else
     echo "Applying $fix_patch ..."
     patch --forward --batch --no-backup-if-mismatch -p1 < "$fix_patch"
     rm -f "$rej_file"
-  done < <(find ./kernel -maxdepth 3 -name "*.rej")
+  done < <(find ./kernel -name "*.rej")
 
   if [ -f "$FIX_DIR/overwrite_hook_mode.patch" ]; then
     patch --forward --batch --no-backup-if-mismatch -p1 < "$FIX_DIR/overwrite_hook_mode.patch"

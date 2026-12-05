@@ -26,15 +26,15 @@ on:
           - none
         default: thin
       ksu_ref:
-        description: 'Pinned KernelSU-Next tag or commit SHA (v3.4.2 = 4c706b5938665866ebe16944a481a7b91e3396af)'
+        description: 'Pinned KernelSU-Next commit/tag (33496 SUSFS v2.4.0 matched = 47e287fefcb913606e383d0209a2344f3bb7b333; v3.4.2 = 4c706b59...)'
         required: false
         type: string
-        default: '4c706b5938665866ebe16944a481a7b91e3396af'
+        default: '47e287fefcb913606e383d0209a2344f3bb7b333'
       susfs_ref:
-        description: 'Pinned susfs4ksu branch or commit SHA'
+        description: 'Pinned susfs4ksu gki-android12-5.10 commit/branch (v2.4.0 matched = 5436438b5cc77f146e04f71070da153dabe17a9d)'
         required: false
         type: string
-        default: 'gki-android12-5.10'
+        default: '5436438b5cc77f146e04f71070da153dabe17a9d'
       build_timestamp:
         description: 'Optional custom KBUILD_BUILD_TIMESTAMP (leave empty for current UTC)'
         required: false
@@ -94,15 +94,15 @@ jobs:
               *) BUILD_STAGE="susfs" ;;
             esac
             LTO_MODE="thin"
-            KSU_REF="4c706b5938665866ebe16944a481a7b91e3396af"
-            SUSFS_REF="gki-android12-5.10"
+            KSU_REF="47e287fefcb913606e383d0209a2344f3bb7b333"
+            SUSFS_REF="5436438b5cc77f146e04f71070da153dabe17a9d"
             BUILD_TIMESTAMP=""
             MAKE_RELEASE="true"
           else
             BUILD_STAGE="baseline"
             LTO_MODE="thin"
-            KSU_REF="4c706b5938665866ebe16944a481a7b91e3396af"
-            SUSFS_REF="gki-android12-5.10"
+            KSU_REF="47e287fefcb913606e383d0209a2344f3bb7b333"
+            SUSFS_REF="5436438b5cc77f146e04f71070da153dabe17a9d"
             BUILD_TIMESTAMP=""
             MAKE_RELEASE="false"
           fi

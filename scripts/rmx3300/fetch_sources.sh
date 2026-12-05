@@ -15,8 +15,9 @@ REPO_ROOT="${REPO_ROOT:-$(pwd)}"
 WORK_DIR="${WORK_DIR:-$REPO_ROOT/work}"
 MANIFEST_PATH="${MANIFEST_PATH:-$REPO_ROOT/manifests/a15/rmx3300_a15_5.10.226.xml}"
 BUILD_STAGE="${BUILD_STAGE:-baseline}"
-KSU_REF="${KSU_REF:-4c706b5938665866ebe16944a481a7b91e3396af}"
-SUSFS_REF="${SUSFS_REF:-gki-android12-5.10}"
+KSU_REF="${KSU_REF:-47e287fefcb913606e383d0209a2344f3bb7b333}"
+SUSFS_REF="${SUSFS_REF:-5436438b5cc77f146e04f71070da153dabe17a9d}"
+KP_REF="${KP_REF:-b6690c6c66a05f873faf460daaaac1c84de9d720}"
 TARGET_REPO="${TARGET_REPO:-}"
 
 mkdir -p "$WORK_DIR"
@@ -195,8 +196,10 @@ if [ "$BUILD_STAGE" = "susfs" ]; then
     git -C "$SUSFS_DIR" checkout "$SUSFS_REF"
   }
   echo "Resolved SUSFS commit: $(git -C "$SUSFS_DIR" rev-parse HEAD)"
-  echo "Cloning WildKernels/kernel_patches ..."
-  git clone --depth=1 --branch main https://github.com/WildKernels/kernel_patches.git "$KP_DIR"
+  echo "Cloning WildKernels/kernel_patches ($KP_REF) ..."
+  git clone https://github.com/WildKernels/kernel_patches.git "$KP_DIR"
+  git -C "$KP_DIR" checkout "$KP_REF"
+  echo "Resolved kernel_patches commit: $(git -C "$KP_DIR" rev-parse HEAD)"
 fi
 
 echo "=== [fetch_sources] Completed successfully ==="
