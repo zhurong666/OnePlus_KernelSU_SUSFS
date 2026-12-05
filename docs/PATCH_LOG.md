@@ -29,3 +29,13 @@
 2. **最小修复与版本锁定方案**：
    - 经代码级核对，将 `KernelSU-Next`、`simonpunk/susfs4ksu`（`gki-android12-5.10`）与 `WildKernels/kernel_patches`（`v2.4.0`）三者共同锁定在同日配套提交：`47e287fefcb913606e383d0209a2344f3bb7b333` + `5436438b5cc77f146e04f71070da153dabe17a9d` + `b6690c6c66a05f873faf460daaaac1c84de9d720`（处于 `2026-11-22` 大改 SUSFS LKM 之前，32 个补丁目标文件全部存在且上下文一致）。
    - 同时在 `configure.sh` 显式启用 `v2.4.0` 新增的 `CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER=y`。
+
+## 4. 真机 `boot_a` 解包与首次刷入重启根因修复
+
+1. **实机镜像核查（`stock_backup/current_boot_a.img`）**：
+   - `header_version = 4`，`kernel` 为未压缩 ARM64 `Image`（48,045,164 bytes），内含 `oplus_storage` / `oplus_file_monitor` / `oplus_bsp_storage_io_metrics`（无 `mdmreason_set`）。
+   - `ramdisk`（`lz4_legacy`，2,194,248 bytes）内包含 `KernelSU-Next` LKM 修补残留：`init`（`ksuinit`）、`init.real`（原厂 `/init`）、`kernelsu.ko`、`ksu_config`（`bundled=1`）。
+2. **故障根因**：
+   - 直接在 LKM 修补后的 `boot_a` 上刷入内置 `CONFIG_KSU=y` 的 AnyKernel3 包时，原脚本保留了带 `ksuinit` 与 `kernelsu.ko` 的 ramdisk，导致 PID 1 `/init` 尝试在已内置 KSU 的内核中重复加载 `kernelsu.ko`，引发开机冲突重启。
+3. **修复**：
+   - 更新 [rmx3300_anykernel.sh](file:///e:/OnePlus_KernelSU_SUSFS/anykernel3/rmx3300_anykernel.sh)：在 `unpack_ramdisk` 后自动检测 `$RAMDISK/init.real` 与 `$RAMDISK/kernelsu.ko`，自动删除 `kernelsu.ko`、`ksu_config` 并将 `init.real` 恢复为原厂 `init`（权限 `0750`）。

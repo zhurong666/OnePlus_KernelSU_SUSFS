@@ -56,6 +56,14 @@ split_boot
 
 if [ -f "$SPLITIMG/ramdisk.cpio" ]; then
     unpack_ramdisk
+    # If current boot ramdisk was patched with KernelSU LKM, restore stock init
+    # so built-in GKI CONFIG_KSU=y does not collide with leftover ksuinit/kernelsu.ko.
+    if [ -f "$RAMDISK/init.real" ] && [ -f "$RAMDISK/kernelsu.ko" ]; then
+        ui_print "  -> Detected KernelSU LKM in ramdisk; restoring stock init..."
+        rm -f "$RAMDISK/kernelsu.ko" "$RAMDISK/ksu_config"
+        mv -f "$RAMDISK/init.real" "$RAMDISK/init"
+        chmod 750 "$RAMDISK/init"
+    fi
     write_boot
 else
     flash_boot

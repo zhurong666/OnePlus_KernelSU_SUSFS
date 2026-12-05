@@ -6,3 +6,8 @@
 *.orig
 *.rej
 .idea/
+stock_backup/
+device_runtime.txt
+ramoops.txt
+work/
+dist/
