@@ -152,7 +152,17 @@
 - `dtbo`：存放设备树覆盖层（含 `ferrari-21631` 硬件描述）；
 - `vendor_dlkm`：存放于 `super` 动态分区中（包含厂商外置 `.ko` 驱动模块），因此内核必须保持 `android12-9-o` KMI 与 Oplus ABI 兼容，且绝不可替换或破坏原厂 `vendor_boot` / `dtbo` / `vendor_dlkm`。
 
-> ⚠️ **待补充真机项**：`/proc/config.gz`（先前在 `/` 只读目录重定向失败，需写入 `/sdcard/` 或 `/data/local/tmp/`）与原厂 `stock_boot.img` 的 `magiskboot unpack` / `unpack_bootimg` header 参数。
+### 5.3 真机 `running_kernel.config` 与当前槽位核查（2026-12-05 补充）
+- 当前活动槽位：`ro.boot.slot_suffix` = **`_a`**（即当前运行于 `boot_a` / `vendor_boot_a` / `dtbo_a`）。
+- 已提取真机运行配置 [running_kernel.config](file:///e:/OnePlus_KernelSU_SUSFS/docs/running_kernel.config)（6740 行 / 5374 项 `CONFIG_*`），与 `OnePlusOSS/android_kernel_common_oneplus_sm8450` (`e0e7c434...`) 的 `arch/arm64/configs/gki_defconfig`（702 项显式配置）逐项比对结果：
+  - **702 项显式配置差异数量：`0`（100% 完全一致）**；
+  - 编译器实锤为 `Android (7284624, based on r416183b) clang version 12.0.5`（对应清单中的 `clang-r416183b`）；
+  - LTO 与 CFI：`CONFIG_LTO_CLANG_FULL=y`、`CONFIG_CFI_CLANG=y`、`CONFIG_CFI_CLANG_SHADOW=y`；
+  - Oplus 内核配置项仅 2 项：`CONFIG_OPLUS_FEATURE_STORAGE_IO_METRICS=y`、`CONFIG_OPLUS_FEATURE_FILE_MONITOR=y`；
+  - `CONFIG_TRIM_UNUSED_KSYMS=y` 配合内部路径 `abi_symbollist.raw`（无完整 vendor 源码树联合编译时应保持默认不裁剪，避免遗漏 vendor 模块导出符号）；
+  - 配置中无 `CONFIG_KSU`，说明当前设备上的 KernelSU-Next `3.4.2-spoofed` 为 **LKM 模块注入方式**，因此这份 `running_kernel.config` 本身即为纯净的原厂 GKI `.config` 基准。
+
+> ⚠️ **待补充真机项**：原厂 `stock_boot.img` 的 `magiskboot unpack` / `unpack_bootimg` header 参数（需 root 备份 `boot_a` 后本地解包查看，用于刷机前最终确认）。
 
 ---
 

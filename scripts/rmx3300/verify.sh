@@ -23,10 +23,18 @@ if find "$KERNEL_PLATFORM_DIR" -name "*.rej" | grep -q .; then
   exit 1
 fi
 
-# 2. Verify .config matches build stage
+# 2. Verify .config matches build stage and stock RMX3300 baseline invariants
 [ -f "$CFG" ] || { echo "ERROR: Missing $CFG" >&2; exit 1; }
 grep -q '^CONFIG_LOCALVERSION="-android12-9-o"' "$CFG" || {
   echo "ERROR: CONFIG_LOCALVERSION is not -android12-9-o" >&2
+  exit 1
+}
+grep -q '^CONFIG_OPLUS_FEATURE_STORAGE_IO_METRICS=y' "$CFG" || {
+  echo "ERROR: CONFIG_OPLUS_FEATURE_STORAGE_IO_METRICS=y missing!" >&2
+  exit 1
+}
+grep -q '^CONFIG_OPLUS_FEATURE_FILE_MONITOR=y' "$CFG" || {
+  echo "ERROR: CONFIG_OPLUS_FEATURE_FILE_MONITOR=y missing!" >&2
   exit 1
 }
 
